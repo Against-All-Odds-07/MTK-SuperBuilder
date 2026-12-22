@@ -1,158 +1,93 @@
 # MTK-SuperBuilder
 
-MTK-SuperBuilder is a standalone Python CLI tool for building and unpacking Android Dynamic Partition `super.img` files using OEM `super_def.json` layouts.
+MTK-SuperBuilder helps you unpack and rebuild Android’s `super.img`, which holds dynamic partitions like `system`, `vendor`, and `product`.
 
-The tool automatically generates the required `lpmake` arguments from the provided configuration and partition images, allowing firmware layouts to be rebuilt without manually constructing complex commands.
+Say you’ve replaced `system.img` with a larger one. Will it still fit? Point MTK-SuperBuilder at your firmware folder and it’ll check the new image against the limits in `super_def.json`. It also puts together the full `lpmake` command for you, so you can review it before you rebuild.
 
-## Features
+## Get started
 
-* Build Android `super.img` files from OEM `super_def.json` layouts
-* Automatic `lpmake` command generation
-* Validate partition image paths and layout definitions
-* Support A/B Dynamic Partition configurations
-* Optional empty-slot partition creation
-* Import and unpack existing `super.img` files
-* Generate reusable `build.sh` scripts
-* Lightweight single-file Python utility
+**On Windows**, download [`super.exe` from Releases](https://github.com/Against-All-Odds-07/MTK-SuperBuilder/releases/latest) and run `.\super.exe --help` in PowerShell from the folder where you saved it.
 
-## Requirements
-
-The following tools must be available in your system `PATH`:
-
-* `lpmake`
-* `lpunpack`
-
-Optional:
-
-* `lpdump`
-
-Python:
-
-* Python 3.11+
-
-## Installation
-
-Clone the repository:
+**For the Python version**, you’ll need Python 3.11 or newer. There’s nothing to install with `pip`.
 
 ```bash
 git clone https://github.com/Against-All-Odds-07/MTK-SuperBuilder.git
 cd MTK-SuperBuilder
+python3 superbuilder.py --help
 ```
 
-Or make the script globally accessible:
+The examples below use `python3 superbuilder.py`. If you prefer the shorter `superbuilder` command on Linux, you can install the script system-wide with `sudo install -m 755 superbuilder.py /usr/local/bin/superbuilder`.
 
-```bash
-chmod +x superbuilder.py
-sudo cp superbuilder.py /usr/local/bin/superbuilder
-```
+Python alone is enough to inspect a layout, validate it, and preview a build. For other tasks, add the tools you need to your `PATH`.
 
-## Firmware Layout
+| What you want to do | Tools you’ll need |
+| --- | --- |
+| Build a new image | `lpmake` |
+| Unpack an existing image | `lpdump` and `lpunpack` |
+| Check the result with `--verify` | `lpdump` |
+| Convert sparse inputs to raw images with `--unsparse` | `simg2img` |
 
-Expected directory structure:
+## Prepare your firmware folder
+
+### Already have the partition images?
+
+Keep the images where `super_def.json` expects them. In this example, the `system_a` entry points to `IMAGES/system.img`.
 
 ```text
 firmware/
-├── IMAGES/
-│   ├── system.img
-│   ├── vendor.img
-│   ├── product.img
-│   └── ...
-└── super_def.json
+  super_def.json
+  IMAGES/
+    system.img
+    vendor.img
+    product.img
 ```
 
-The tool also supports OEM naming variations such as:
+Point the tool at the **firmware folder** so it can resolve those paths. It looks for `super_def.json` first, then tries other names matching `super_def*.json`, such as `super_def.00011011.json`.
 
-```text
-super_def.json
-super_def.00011011.json
-super_def.*.json
-```
+### Only have `super.img`?
 
-## Usage
-
-### Display Layout Information
+Start with a raw `super.img` and choose a fresh output folder.
 
 ```bash
-superbuilder info <super_def.json>
+python3 superbuilder.py import ./super.img -o ./firmware
 ```
 
-Shows:
+This extracts the partitions into `firmware/IMAGES/` and creates `firmware/super_def.json` from the image metadata.
 
-* Super partition size
-* Metadata information
-* Dynamic partition groups
-* Partition definitions
+## Check the layout and rebuild
 
-### Validate Layout
+Run these commands from the repository folder. Replace `./firmware` with the path to your firmware folder.
 
 ```bash
-superbuilder validate <super_def.json>
+python3 superbuilder.py info ./firmware
+python3 superbuilder.py validate ./firmware
 ```
 
-Checks:
+`info` lists the partitions, their groups, and the size limits. `validate` catches duplicate entries, undefined groups, and images that are too large for their partitions. If it flags a missing image like `system_b`, see [Empty A/B slots](#empty-ab-slots).
 
-* Configuration validity
-* Partition image existence
-* Partition size constraints
-* Group definitions
-
-Create empty A/B slot entries when required:
+`generate` shows you the `lpmake` command without writing any files.
 
 ```bash
-superbuilder validate <super_def.json> --create-empty-slots
+python3 superbuilder.py generate ./firmware -o rebuilt.img
 ```
 
-### Build super.img
+When you’re ready, build the image. This example names the output `rebuilt.img` to keep your original `super.img` intact.
 
 ```bash
-superbuilder build <super_def.json> -o super.img
+python3 superbuilder.py build ./firmware -o rebuilt.img --print-cmd
 ```
 
-Print generated `lpmake` command:
+`--print-cmd` shows the command before `build` runs it. After a successful build, you’ll find `rebuilt.img` in your current directory and both `build.sh` and `build_report.json` in the firmware folder.
+
+## Empty A/B slots
+
+Some layouts list a partition like `system_b` with no image and a size of zero. If that’s intentional, use `--create-empty-slots` to keep the entry. Check the image paths first so you don’t mistake a missing file for an empty slot.
 
 ```bash
-superbuilder build <super_def.json> -o super.img --print-cmd
+python3 superbuilder.py validate ./firmware --create-empty-slots
+python3 superbuilder.py build ./firmware -o rebuilt.img --create-empty-slots --dry-run --print-cmd
 ```
 
-Create empty slot entries during build:
+A dry run creates or replaces `firmware/build.sh` but skips `lpmake`. Remove `--dry-run` to build the image.
 
-```bash
-superbuilder build <super_def.json> -o super.img --create-empty-slots
-```
-
-Dry-run without executing `lpmake`:
-
-```bash
-superbuilder build <super_def.json> -o super.img --dry-run
-```
-
-### Import Existing super.img
-
-```bash
-superbuilder import super.img -o workspace
-```
-
-This will:
-
-* Extract partition images
-* Generate a compatible `super_def.json`
-* Create a rebuildable workspace
-
-Output example:
-
-```text
-workspace/
-├── IMAGES/
-│   ├── system.img
-│   ├── vendor.img
-│   └── ...
-└── super_def.json
-```
-
-## Example
-
-Build a super.img :
-
-```bash
-superbuilder build . -o super.img --create-empty-slots --print-cmd
-```
+For the full list of build options, run `python3 superbuilder.py build --help`.
