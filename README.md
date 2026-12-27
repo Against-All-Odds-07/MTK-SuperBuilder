@@ -2,154 +2,168 @@
 
 MTK-SuperBuilder is a Python command-line tool for unpacking and rebuilding Android `super.img` files. Android stores logical partitions such as `system`, `vendor` and `product` in this image, along with their layout metadata.
 
-If you have a raw `super.img`, use `import` to extract the partition images and save the layout as `super_def.json`. If your firmware already includes that file and the images, you can go straight to `validate`.
+Use `import` to extract a raw `super.img` into a firmware folder. If you already have `super_def.json` and the partition images, start with `info` or `validate`. You can then preview the `lpmake` command with `generate` or run it with `build`.
 
-When you're ready to rebuild, MTK-SuperBuilder reads the layout and generates the `lpmake` command for you. Use `generate` to review the command or `build` to run it and create a new image.
+## Run from the repository
 
-## Get started
-
-### Linux
-
-You'll need Python 3.11 or newer. The script uses only the Python standard library.
+Use Python 3.11 or newer. The script uses only the Python standard library.
 
 ```bash
 git clone https://github.com/Against-All-Odds-07/MTK-SuperBuilder.git
 cd MTK-SuperBuilder
-sudo install -m 755 superbuilder.py /usr/local/bin/superbuilder
-superbuilder --help
 ```
 
-<details>
-<summary>Already running as root?</summary>
+Show the available commands and global options.
 
-Run this from the repository folder.
+```bash
+python3 superbuilder.py -h
+```
+
+```text
+usage: superbuilder.py [-h] [-v] {info,validate,generate,build,import} ...
+```
+
+Running `python3 superbuilder.py` alone returns `the following arguments are required: command`. Choose one command from the list. The brackets mark optional arguments.
+
+| Global option | How to use it |
+| --- | --- |
+| `-h`, `--help` | Show general help. Put it after a command to see that command's options. |
+| `-v`, `--verbose` | Enable debug logging. Put it **before** the command. |
+
+```bash
+python3 superbuilder.py build -h
+```
+
+```bash
+python3 superbuilder.py -v validate ./firmware
+```
+
+### Optional Linux installation
+
+To use `superbuilder` from any directory, install the script on your `PATH`.
+
+```bash
+sudo install -m 755 superbuilder.py /usr/local/bin/superbuilder
+```
+
+If you're already running as root, use this instead.
 
 ```bash
 install -m 755 superbuilder.py /usr/local/bin/superbuilder
 ```
 
-</details>
+After installation, `superbuilder -h` is equivalent to `python3 superbuilder.py -h`.
 
-### Run directly with Python
+## Commands
 
-To skip the system-wide install, run the script from the repository folder.
+| Command | Required argument | What it does |
+| --- | --- | --- |
+| `info` | `firmware_dir` | Display the layout from the JSON file. |
+| `validate` | `firmware_dir` | Check partition entries, image sizes and group limits. |
+| `generate` | `firmware_dir` | Validate the layout and print the `lpmake` command. |
+| `build` | `firmware_dir` | Validate the layout, write `build.sh` and run `lpmake` unless you use `--dry-run`. |
+| `import` | `super_img` | Extract a raw image and create a firmware folder. |
+
+Replace `./firmware` with the folder containing `super_def.json`. If that file is absent, the script uses the first `super_def*.json` match. For each image path, it looks in the firmware folder first, then tries the path as written.
+
+### info
 
 ```bash
-python3 superbuilder.py --help
+python3 superbuilder.py info ./firmware
 ```
 
-Replace `superbuilder` in the examples below with `python3 superbuilder.py` and use the path to your firmware folder.
+Shows metadata size and slot count, block devices, group limits, partition names, sizes and attributes. Sizes are in bytes. Use `info -h` for help. This command takes no additional flags.
 
-### Android tools
+### validate
 
-You can inspect a layout, validate images and preview a command with Python alone. Add these tools to your `PATH` as needed.
+```bash
+python3 superbuilder.py validate ./firmware
+```
 
-| Task | Required tools |
+Checks for duplicate partition names, duplicate image paths, undefined groups and size overruns. It rounds partition sizes up to the block size before checking group and device limits.
+
+**Empty slot options for `validate` and `build`**
+
+| Option | When the script cannot find a partition image |
 | --- | --- |
-| Unpack a raw `super.img` | `lpdump` and `lpunpack` |
-| Build a new image | `lpmake` |
-| Check the result with `--verify` | `lpdump` |
-| Convert sparse inputs to raw images with `--unsparse` | `simg2img` |
+| Neither flag | A zero-size entry triggers an error. An entry with a positive configured size can still pass validation, so check the image path. |
+| `--create-empty-slots` | Keep a zero-size entry as an empty partition. |
+| `--skip-empty-slots` | Omit the entry, even if it has a positive configured size. This takes priority if both flags are present. |
 
-## Prepare your firmware folder
-
-### Already have the partition images?
-
-Keep the images where `super_def.json` expects them. For example, if `system_a` points to `IMAGES/system.img`, your folder might look like this.
-
-```text
-firmware/
-  super_def.json
-  IMAGES/
-    system.img
-    vendor.img
-    product.img
-```
-
-Pass the **firmware folder** to the tool. It looks for `super_def.json` first, then tries other names matching `super_def*.json`, such as `super_def.00011011.json`.
-
-### Only have `super.img`?
-
-Import a raw image into a fresh folder. This step needs `lpdump` and `lpunpack`.
+If `system_b` is intentionally empty, keep it with `--create-empty-slots`. Pass the same flag to `build` because validation doesn't change the JSON file.
 
 ```bash
-superbuilder import ./super.img -o ./firmware
+python3 superbuilder.py validate ./firmware --create-empty-slots
 ```
 
-You'll get the extracted partitions in `firmware/IMAGES/` and a layout in `firmware/super_def.json`.
-
-## Check the layout and rebuild
-
-Run these commands from the directory that contains your `firmware` folder.
-
-### Inspect the layout
+### generate
 
 ```bash
-superbuilder info ./firmware
+python3 superbuilder.py generate ./firmware -o rebuilt.img
 ```
 
-Check the partition names, sizes and group limits. Sizes are in bytes.
+Prints the command without running `lpmake` or writing files. Use `-o FILE` / `--output FILE` to change the target name from `super.img`. The `--sparse` flag has the [same limitation as in `build`](#build). If your layout needs either empty slot flag, use `build --dry-run --print-cmd` instead.
 
-### Validate the images
+### build
+
+**Preview the command and write the build script**
 
 ```bash
-superbuilder validate ./firmware
+python3 superbuilder.py build ./firmware -o rebuilt.img --dry-run --print-cmd
 ```
 
-The validator checks for duplicate partition names, undefined groups, oversized images and group size limits. It also checks the total allocation against the available space in `super`.
+**Build and verify the result**
 
-If validation flags a missing image such as `system_b`, check [Empty A/B slots](#empty-ab-slots) before continuing.
-
-### Preview the build
-
-Print the `lpmake` command without writing any files.
+The shorter example in `-h` uses the default output name, `super.img`. This example uses `rebuilt.img` to keep the original separate.
 
 ```bash
-superbuilder generate ./firmware -o rebuilt.img
+python3 superbuilder.py build ./firmware -o rebuilt.img --print-cmd --verify
 ```
 
-### Build the image
+**Build with intentionally empty slots**
 
 ```bash
-superbuilder build ./firmware -o rebuilt.img --print-cmd
+python3 superbuilder.py build ./firmware -o rebuilt.img --create-empty-slots --print-cmd
 ```
 
-The command prints the build arguments and runs `lpmake`. After a successful build, you'll have three files.
-
-| File | Contents |
+| Option | Behavior |
 | --- | --- |
-| `rebuilt.img` | The new super image |
-| `firmware/build.sh` | The generated build script |
-| `firmware/build_report.json` | A record of the build |
+| `-o FILE`, `--output FILE` | Set the output filename for `build` or `generate`. Both default to `super.img`. Use a different name to preserve the original. |
+| `--skip-empty-slots` | Omit partitions with missing images. |
+| `--create-empty-slots` | Keep zero-size partitions with missing images. |
+| `--unsparse` | Use `simg2img` to convert sparse **inputs** to temporary raw files before the build. |
+| `--dry-run` | Write or replace `build.sh` in the firmware folder. Skip input conversion, image creation, verification and the build report. |
+| `--print-cmd` | Print the command. The build still runs unless you add `--dry-run`. |
+| `--sparse` | Pass `-F` to `lpmake` in both `build` and `generate`. See the limitation below. |
+| `--verify` | Run `lpdump` after building and compare partition groups and sizes with the expected layout. |
 
-## Empty A/B slots
+> [!WARNING]
+> The current script maps `--sparse` to `-F`. [AOSP lpmake](https://android.googlesource.com/platform/system/extras/+/refs/heads/main/partition_tools/lpmake.cc) uses `-F` for `--force-full-image` and `-S` for `--sparse`. The script's flag does not request sparse output from AOSP `lpmake`.
 
-Some layouts include an entry like `system_b` with no image and a size of zero. Check the paths in `super_def.json` first. Use `--create-empty-slots` only when those entries are intentionally empty.
+A successful build writes `build_report.json` in the firmware folder. With `--verify`, the script writes the report only after verification passes.
 
-**Validate the layout**
-
-```bash
-superbuilder validate ./firmware --create-empty-slots
-```
-
-**Preview a build with empty slots**
-
-This dry run writes or replaces `firmware/build.sh` and skips `lpmake`.
+### import
 
 ```bash
-superbuilder build ./firmware -o rebuilt.img \
-  --create-empty-slots --dry-run --print-cmd
+python3 superbuilder.py import ./super.img -o ./firmware_workspace
 ```
 
-**Build with empty slots**
+For `import`, `-o DIR` / `--output DIR` selects a **directory**. It defaults to `./imported_project`. Choose a fresh folder so existing images cannot get mixed into the generated layout.
+
+The command reads metadata with `lpdump`, extracts partitions into `IMAGES/` with `lpunpack` and writes `super_def.json`. Inspect the result using the same folder.
 
 ```bash
-superbuilder build ./firmware -o rebuilt.img \
-  --create-empty-slots --print-cmd
+python3 superbuilder.py info ./firmware_workspace
 ```
 
-## All build options
+## Android tools
 
-```bash
-superbuilder build --help
-```
+Make sure the tools for your command are on your `PATH`.
+
+| Operation | External tools |
+| --- | --- |
+| `info`, `validate`, `generate`, `build --dry-run` | None |
+| `build` | `lpmake` |
+| `build --unsparse` with sparse inputs | `lpmake` and `simg2img` |
+| `build --verify` | `lpmake` and `lpdump` |
+| `import` | `lpdump` and `lpunpack` |
