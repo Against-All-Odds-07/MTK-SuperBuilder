@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="t d">
+  <title id="t">Example partition sizes and validation output</title>
+  <desc id="d">The main_a group has a 5 GiB limit. Three partitions use 4.5 GiB and leave 512 MiB available. The sample layout passes validation.</desc>
+  <defs>
+    <clipPath id="bar"><rect x="42" y="78" width="1116" height="34" rx="7"/></clipPath>
+    <pattern id="free" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V9" stroke="#8193ac" stroke-width="3"/></pattern>
+  </defs>
+  <rect width="1200" height="400" rx="18" fill="#0b1422"/>
+  <g font-family="Consolas, monospace" font-size="22" fill="#f2f7ff">
+    <text x="42" y="52" font-size="25" font-weight="bold">main_a</text>
+    <text text-anchor="end" x="1158" y="52" fill="#c3d3e6">4.5 GiB allocated / 5 GiB limit</text>
+    <g clip-path="url(#bar)">
+      <rect x="42" y="78" width="669.6" height="34" fill="#56e2c4"/>
+      <rect x="711.6" y="78" width="223.2" height="34" fill="#72b9ff"/>
+      <rect x="934.8" y="78" width="111.6" height="34" fill="#b49aff"/>
+      <rect x="1046.4" y="78" width="111.6" height="34" fill="url(#free)"/>
+      <path d="M711.6 78v34m223.2-34v34m111.6-34v34" stroke="#0b1422" stroke-width="4"/>
+    </g>
+    <text x="42" y="153" fill="#6af1cf">system_a  3 GiB</text>
+    <text x="312" y="153" fill="#84c6ff">vendor_a  1 GiB</text>
+    <text x="584" y="153" fill="#c3acff">product_a  512 MiB</text>
+    <text x="1158" y="153" fill="#d1dcec" text-anchor="end">free  512 MiB</text>
+    <path d="M42 184H1158" stroke="#36465a"/>
+    <text x="42" y="227" font-size="25"><tspan fill="#6af1cf">$</tspan><tspan x="73">superbuilder validate ./firmware</tspan></text>
+    <g xml:space="preserve" fill="#d8e5f5">
+      <text x="42" y="267"><tspan fill="#6af1cf">[OK]</tspan> system_a size verified: 3221225472 bytes</text>
+      <text x="42" y="299"><tspan fill="#6af1cf">[OK]</tspan> vendor_a size verified: 1073741824 bytes</text>
+      <text x="42" y="331"><tspan fill="#6af1cf">[OK]</tspan> product_a size verified: 536870912 bytes</text>
+      <text x="42" y="363"><tspan fill="#6af1cf">[OK]</tspan> Layout validation checks successfully passed.</text>
+    </g>
+  </g>
+</svg>
