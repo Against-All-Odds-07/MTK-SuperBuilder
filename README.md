@@ -1,16 +1,10 @@
-# ![MTK-SuperBuilder — Inspect, validate and rebuild Android super.img](docs/images/partitions.svg)
+# MTK-SuperBuilder
 
-<p align="center">
-  <a href="https://github.com/Against-All-Odds-07/MTK-SuperBuilder/releases/latest"><strong>Download for Windows</strong></a>
-  &nbsp; · &nbsp; <a href="#linux">Install on Linux</a>
-  &nbsp; · &nbsp; <a href="#check-the-layout-and-rebuild">Build guide</a>
-  &nbsp; · &nbsp; <a href="#empty-ab-slots">Empty A/B slots</a>
-  &nbsp; · &nbsp; <a href="LICENSE">MIT license</a>
-</p>
+MTK-SuperBuilder is a Python command-line tool for unpacking and rebuilding Android `super.img` files. Android stores logical partitions such as `system`, `vendor` and `product` in this image, along with their layout metadata.
 
-**Will a bigger `system.img` still fit?** MTK-SuperBuilder checks each image against its partition size, adds up the partitions in each group, and checks the total against the space available in `super`.
+If you have a raw `super.img`, use `import` to extract the partition images and save the layout as `super_def.json`. If your firmware already includes that file and the images, you can go straight to `validate`.
 
-You can start with a raw `super.img` or a folder containing `super_def.json` and your partition images. Review the generated `lpmake` command before you build, then save the result under a new name so you can keep the original.
+When you're ready to rebuild, MTK-SuperBuilder reads the layout and generates the `lpmake` command for you. Use `generate` to review the command or `build` to run it and create a new image.
 
 ## Get started
 
@@ -45,16 +39,6 @@ python3 superbuilder.py --help
 ```
 
 Replace `superbuilder` in the examples below with `python3 superbuilder.py` and use the path to your firmware folder.
-
-### Windows
-
-Download [`super.exe` from Releases](https://github.com/Against-All-Odds-07/MTK-SuperBuilder/releases/latest). Open PowerShell in the folder where you saved it.
-
-```powershell
-.\super.exe --help
-```
-
-The examples below use the Python CLI. Check the Windows executable's help for the command names and flags available in your release.
 
 ### Android tools
 
@@ -112,11 +96,7 @@ Check the partition names, sizes and group limits. Sizes are in bytes.
 superbuilder validate ./firmware
 ```
 
-Here's a sample run. The three partitions take up 4.5 GiB of the 5 GiB allowed in `main_a`.
-
-![Sample validation output. The main_a group allocates 3 GiB to system_a, 1 GiB to vendor_a and 512 MiB to product_a, leaving 512 MiB free. All three checks pass.](docs/images/validation.svg)
-
-**Why can an image still be too large?** In this example, a 3.25 GiB `system.img` exceeds the 3 GiB allocation for `system_a`. The group's remaining 512 MiB doesn't automatically enlarge that partition.
+The validator checks for duplicate partition names, undefined groups, oversized images and group size limits. It also checks the total allocation against the available space in `super`.
 
 If validation flags a missing image such as `system_b`, check [Empty A/B slots](#empty-ab-slots) before continuing.
 
