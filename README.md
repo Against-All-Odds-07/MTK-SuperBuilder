@@ -45,9 +45,6 @@ python3 superbuilder.py --help
 
 For this option, replace `superbuilder` in the examples below with `python3 superbuilder.py`.
 
-### Windows
-
-Download [`super.exe` from Releases](https://github.com/Against-All-Odds-07/MTK-SuperBuilder/releases/latest). Open PowerShell in the folder where you saved it and check the available commands.
 
 ```powershell
 .\super.exe --help
